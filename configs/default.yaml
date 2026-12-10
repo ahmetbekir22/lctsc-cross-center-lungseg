@@ -1,0 +1,43 @@
+# All experiment settings live here. Fixed BEFORE looking at S3 results.
+paths:
+  raw_root: lctsc_data/train
+  processed_dir: data/processed
+  splits_csv: splits/splits.csv
+  results_dir: results
+  figures_dir: figures
+  checkpoint_dir: checkpoints
+
+preprocess:
+  image_size: 256          # 512 -> 256; image INTER_AREA, mask INTER_NEAREST
+  lung_rois: [Lung_L, Lung_R]
+
+split:
+  seed: 2026
+  source_centers: [S1, S2] # train / val / internal test
+  external_centers: [S3]   # held out, final evaluation only
+  per_center: {train: 8, val: 2, test: 2}
+
+intensity:
+  hu_clip: [-1000, 400]    # then scaled to [0, 1]
+
+augmentation:              # used only when --aug intensity, training only
+  prob: 0.8
+  scale: [0.9, 1.1]        # HU' = HU * s + b, applied before clipping
+  shift_hu: [-50, 50]
+
+model:
+  arch: Unet
+  encoder: resnet18
+  encoder_weights: imagenet
+  in_channels: 1
+  classes: 1
+
+train:
+  epochs: 40
+  batch_size: 16
+  lr: 3.0e-4
+  weight_decay: 1.0e-5
+  scheduler: cosine
+  num_workers: 2
+  seeds: [0, 1, 2]
+  threshold: 0.5

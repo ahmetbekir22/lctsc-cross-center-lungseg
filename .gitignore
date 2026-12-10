@@ -1,0 +1,23 @@
+# Data (never commit patient images)
+lctsc_data/
+data/
+*.dcm
+*.npz
+# Models / runs
+checkpoints/
+runs/
+*.pt
+*.pth
+# Env / OS
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+
+# Local assistant notes (not part of the deliverable repo)
+CLAUDE.md
+*.egg-info/
+
+# Figures are derived from patient CT images: keep them out of the repo
+figures/
