@@ -5,7 +5,7 @@ data/
 *.npz
 # Models / runs
 checkpoints/
-runs/
+runs*/
 *.pt
 *.pth
 # Env / OS
@@ -13,7 +13,13 @@ runs/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
 .DS_Store
+.vscode/
+.idea/
+# Logs
+*.log
+nohup.out
 
 # Local assistant notes (not part of the deliverable repo)
 CLAUDE.md

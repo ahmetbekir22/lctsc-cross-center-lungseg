@@ -7,6 +7,11 @@ paths:
   figures_dir: figures
   checkpoint_dir: checkpoints
 
+download:                  # LCTSC-Train, Hugging Face mirror, pinned revision (verified against local copy)
+  hf_repo: MedOtter/LCTSC
+  hf_revision: bf4e9b1007d729d72524f85166e32e4129658004
+  pattern: "train/**"
+
 preprocess:
   image_size: 256          # 512 -> 256; image INTER_AREA, mask INTER_NEAREST
   lung_rois: [Lung_L, Lung_R]
@@ -38,6 +43,17 @@ train:
   lr: 3.0e-4
   weight_decay: 1.0e-5
   scheduler: cosine
-  num_workers: 2
+  num_workers: 0           # data is held in RAM; workers would only copy it
   seeds: [0, 1, 2]
   threshold: 0.5
+
+evaluate:                  # run only after all training is finished
+  runs_dir: runs
+  splits: [test, external_test]
+  batch_size: 32           # inference slices per forward pass (no effect on results)
+  per_patient_csv: results/per_patient_dice.csv
+
+summarize:
+  same_scale_spacing_mm: 0.9765625   # S1/S2 pixel spacing; S3 subgroup comparison
+  example_seed: 0                    # checkpoint seed used for the S3 example figure
+  colors: {A_baseline: "#257de0", B_intensity: "#f47230", reference: "#00b894"}
