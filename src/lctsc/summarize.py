@@ -112,8 +112,9 @@ def _style(ax) -> None:
     ax.set_axisbelow(True)
 
 
-def plot_val_curves(runs_dir: Path, colors: dict, out: Path) -> None:
+def plot_val_curves(runs_dir: Path, colors: dict, ymin: float, out: Path) -> None:
     fig, ax = plt.subplots(figsize=(6, 3.4))
+    off_scale, ymax = [], ymin
     for h in sorted(runs_dir.glob("*/history.csv")):
         name = h.parent.name
         model = next((m for m in MODELS if name.startswith(m)), None)
@@ -124,11 +125,18 @@ def plot_val_curves(runs_dir: Path, colors: dict, out: Path) -> None:
         best = hist.loc[hist.val_dice_mean.idxmax()]
         ax.scatter(best.epoch, best.val_dice_mean, s=40, color=colors[model], edgecolor="white",
                    linewidth=1.5, zorder=3)
+        ymax = max(ymax, hist.val_dice_mean.max())
+        off_scale += [f"{name} epoch {int(r.epoch)}: {r.val_dice_mean:.3f}"
+                      for r in hist[hist.val_dice_mean < ymin].itertuples()]
     for m in MODELS:
         ax.plot([], [], color=colors[m], linewidth=2, label=m)
     ax.set_xlabel("epoch (dot = selected best epoch)")
     ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     ax.set_ylabel("val Dice (S1+S2, mean of patients)")
+    ax.set_ylim(ymin, ymax + 0.1 * (ymax - ymin))
+    if off_scale:
+        ax.text(0.02, 0.03, "off scale: " + "; ".join(off_scale), transform=ax.transAxes,
+                fontsize=7, color="#555555")
     ax.legend(frameon=False, loc="lower right")
     _style(ax)
     fig.tight_layout()
@@ -237,7 +245,7 @@ def main(argv=None) -> None:
         t.to_csv(res_dir / f"{name}.csv", index=False, float_format="%.4f")
 
     colors = cfg["summarize"]["colors"]
-    plot_val_curves(runs_dir, colors, fig_dir / "val_curves.png")
+    plot_val_curves(runs_dir, colors, cfg["summarize"]["val_curve_ymin"], fig_dir / "val_curves.png")
     plot_paired(paired, colors, fig_dir / "dice_paired.png")
     if not args.no_examples:
         plot_s3_examples(paired, cfg, runs_dir, fig_dir / "s3_examples.png")

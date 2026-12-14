@@ -56,4 +56,5 @@ evaluate:                  # run only after all training is finished
 summarize:
   same_scale_spacing_mm: 0.9765625   # S1/S2 pixel spacing; S3 subgroup comparison
   example_seed: 0                    # checkpoint seed used for the S3 example figure
+  val_curve_ymin: 0.95               # display only; lower points are marked as off-scale
   colors: {A_baseline: "#257de0", B_intensity: "#f47230", reference: "#00b894"}
