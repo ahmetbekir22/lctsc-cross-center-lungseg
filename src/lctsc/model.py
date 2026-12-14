@@ -10,11 +10,15 @@ from .data import normalize
 from .metrics import dice
 
 
+SUPPORTED_ARCHS = ("Unet", "DeepLabV3Plus", "FPN")
+
+
 def build_model(cfg: dict) -> torch.nn.Module:
+    """Any smp architecture in SUPPORTED_ARCHS with any smp encoder (CNN or transformer)."""
     m = cfg["model"]
-    if m["arch"] != "Unet":
-        raise ValueError(f"Unsupported arch {m['arch']}")
-    return smp.Unet(
+    if m["arch"] not in SUPPORTED_ARCHS:
+        raise ValueError(f"Unsupported arch {m['arch']}; supported: {SUPPORTED_ARCHS}")
+    return getattr(smp, m["arch"])(
         encoder_name=m["encoder"],
         encoder_weights=m["encoder_weights"],
         in_channels=m["in_channels"],

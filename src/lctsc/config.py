@@ -11,13 +11,35 @@ DEFAULT_CONFIG = REPO_ROOT / "configs" / "default.yaml"
 
 
 def load_config(path: str | Path | None = None) -> dict[str, Any]:
-    """Load a YAML config. Relative paths under `paths:` are resolved against the repo root."""
+    """Load a YAML config. Relative paths under `paths:` are resolved against the repo root.
+
+    A config may start with `base: <file>` (relative to its own folder): the base is loaded first
+    and this file only overrides the keys it lists (nested dicts are merged, lists replaced).
+    """
     path = Path(path) if path else DEFAULT_CONFIG
-    with open(path) as f:
-        cfg = yaml.safe_load(f)
+    cfg = _read_with_base(path)
     cfg["paths"] = {k: _resolve(v) for k, v in cfg["paths"].items()}
     cfg["_config_path"] = str(path)
     return cfg
+
+
+def _read_with_base(path: Path, _seen: tuple = ()) -> dict[str, Any]:
+    path = path.resolve()
+    if path in _seen:
+        raise ValueError(f"Circular config base: {path}")
+    with open(path) as f:
+        cfg = yaml.safe_load(f) or {}
+    base = cfg.pop("base", None)
+    if base is None:
+        return cfg
+    return deep_merge(_read_with_base(path.parent / base, _seen + (path,)), cfg)
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    out = dict(base)
+    for k, v in override.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
 
 
 def _resolve(p: str) -> Path:

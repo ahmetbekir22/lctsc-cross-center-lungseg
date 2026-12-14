@@ -1,0 +1,140 @@
+# Extension study: pre-registered plan
+
+Written 2026-12-15, **before** any extension experiment was run. The commit that adds this file
+fixes the hypotheses, designs and analysis rules below. Any later change is logged under
+[Deviations](#deviations) with date and reason.
+
+## What was already known when this plan was written
+
+- The main study is finished. Results are in `results/*.csv` (commit before this file).
+  - Model: U-Net + ResNet18, 2 models (A baseline, B intensity aug) × 3 seeds.
+  - Internal test (S1+S2, n = 4): median Dice 0.979 (A) and 0.979 (B).
+  - S3 (n = 12): median Dice 0.968 (A) and 0.968 (B).
+  - S3 paired B − A: mean −0.0004, bootstrap 95 % CI [−0.0010, 0.0002]. 3 patients improved,
+    9 worsened. No patient had the same sign in all 3 seeds.
+- Seen in the S3 results (post hoc, n = 12): S3 Dice correlates with median lung HU
+  (Spearman ρ = −0.75) and weakly with pixel spacing (ρ = −0.35).
+- Acquisition metadata of all centers is known from `results/data_manifest.csv`, including the S3
+  pixel spacings (1.17–1.37 mm for 9 patients, 0.977 mm for 3).
+- LCTSC test_offsite / test_online (8 S3 CTs, HF revision `bf4e9b1`) contain CT only, no RTSTRUCT.
+  They have no labels and can only be used as unlabeled data.
+
+Because the S3 results were seen, every extension below is a **follow-up** study. Its hypotheses
+are written here before running it, so that the follow-up can be judged on what it predicted.
+
+## Rules shared by all extensions
+
+1. Same training protocol as the main study unless the experiment is about that protocol:
+   - same split (`splits/splits.csv`), preprocessing, loss, optimizer, LR 3e-4, batch 16,
+   - 40 epochs, cosine schedule, best epoch by S1+S2 val Dice, threshold 0.5, seeds {0, 1, 2}.
+   - Early stopping is **not** used, so results stay comparable with the main study.
+2. S3 labels are never used for any decision. Hyperparameters, ranges and rules are fixed in this
+   file or chosen on S1+S2 val only.
+3. Each extension has its own config (`configs/*.yaml`, inheriting `default.yaml`) and its own
+   `runs/<experiment>/` and `results/<experiment>/` folders. All runs are trained on a committed tree
+   (`git_dirty: false`).
+
+## Statistics (all extensions)
+
+- **Unit of analysis:** the patient. Per-patient Dice is averaged over the 3 seeds first.
+- **Primary metric:** volumetric Dice at 512 × 512 against the original reference mask (as in the main study).
+- **Secondary metrics:** HD95 and ASSD in mm, from the reference and predicted surfaces at 512 × 512
+  using the true pixel and slice spacing.
+- **Paired comparisons** (same patients, two models):
+  - mean and median delta, with patient-level bootstrap 95 % CI (10 000 resamples, seed 0),
+  - number of patients improved / worsened,
+  - number of patients whose delta has the same sign in all seeds,
+  - Wilcoxon signed-rank p (descriptive).
+- **Equivalence margin:** ±0.005 Dice, fixed now. Two models are called *equivalent* on S3 if the
+  90 % bootstrap CI of the mean paired delta lies inside [−0.005, +0.005] (TOST at α = 0.05).
+  They are called *different* if the 95 % CI excludes 0.
+- **Confirmatory vs exploratory:** only the hypotheses marked **(primary)** are confirmatory.
+  Everything else is exploratory and is reported as such. With n = 12, no correction for
+  multiple testing would make many tests convincing, so their number is kept small instead.
+
+## E1: Architectures
+
+Question: is the main result (small S3 gap, no effect of intensity augmentation) specific to the
+U-Net + ResNet18?
+
+| Experiment | Config | Model | Type |
+|---|---|---|---|
+| main | `default.yaml` | U-Net + ResNet18 | CNN, local features |
+| E1a | `arch_deeplabv3plus.yaml` | DeepLabV3+ + ResNet18 | CNN, multi-scale context (ASPP) |
+| E1b | `arch_unet_mitb0.yaml` | U-Net + MiT-b0 | Transformer encoder (as in SegFormer) |
+
+All encoders are ImageNet-pretrained. Each architecture is trained as A and B × 3 seeds,
+with no per-architecture tuning.
+
+Hypotheses:
+- **H1 (primary).** For each new architecture, B and A are equivalent on S3 (margin ±0.005),
+  i.e. the null effect of intensity augmentation does not depend on the architecture.
+- **H2 (exploratory).** The architectures differ in S3 Dice (A models, paired by patient).
+  Direction expected from the literature: the transformer encoder and multi-scale context are
+  more robust to shift than U-Net + ResNet18. This is stated as an expectation, not a claim.
+- **H3 (exploratory).** The S3 patients with the lowest Dice are the same across architectures
+  (Spearman correlation of per-patient Dice between architectures > 0.7). If so, the difficulty
+  lies in the patients and data, not in one model.
+
+## E2: Error analysis (no training)
+
+Descriptive analysis of the existing and E1 models on internal test and S3:
+- false-negative and false-positive voxels by reference-image HU bin
+  (< −900, −900…−700, −700…−500, > −500 HU),
+- per-slice Dice along z, by relative position in the lung (apex / middle / base thirds),
+- HD95 and ASSD.
+
+- **H4 (exploratory).** On S3, a larger share of false negatives lies in dense lung tissue
+  (> −700 HU) than on the internal test set.
+
+## E3: Training-free interventions on S3
+
+Applied to the existing checkpoints and the E1 checkpoints:
+1. **Seed ensemble:** mean of the sigmoid probabilities of the 3 seeds, then threshold 0.5.
+2. **AdaBN:** BatchNorm running statistics are re-estimated on unlabeled S3 CT slices from
+   LCTSC test_offsite + test_online (8 patients, no labels). Evaluation stays on the 12 labeled
+   S3 training patients, which are **not** used for adaptation. Only BN statistics change; no
+   weight is trained. For U-Net + MiT-b0 only the decoder has BatchNorm (the encoder uses
+   LayerNorm), so AdaBN adapts the decoder only; this is reported separately.
+3. **Largest connected components:** keep the 2 largest 3D components of the prediction.
+   It is adopted only if it does not lower the mean S1+S2 val Dice; that decision uses val only.
+
+- **H5 (primary).** AdaBN improves U-Net + ResNet18 (model A) on S3: the 95 % CI of the mean
+  paired delta (AdaBN − A) excludes 0 and is positive. If the S3 gap were due to global
+  image-statistics shift, AdaBN should reduce it.
+- **H6 (exploratory).** The seed ensemble is at least as good as the mean single seed on S3.
+
+## E4: Geometry (scale) experiment
+
+Question: does the in-plane scale difference (S3 anatomy appears 20–40 % smaller after the plain
+512→256 resize) explain part of the S3 gap, and can augmentation replace explicit normalization?
+
+| Model | In-plane scale | Augmentation |
+|---|---|---|
+| A (exists) | plain resize | none |
+| C | resample to 0.9765625 mm/pixel, then center crop/pad to 512 × 512, then resize to 256 | none |
+| D | plain resize | random zoom: s ~ U(0.7, 1.3), p = 0.8 (image bilinear, mask nearest) |
+| E | as C | intensity (same as B) |
+
+- Evaluation is unchanged for all models: per patient, every slice, against the original 512 × 512
+  mask. For C and E, the predicted logits are mapped back to the original pixel grid before
+  thresholding.
+- The zoom range is fixed here. Disclosure: it was chosen knowing the S3 spacing from the metadata.
+  It is a symmetric generic range (±30 %), not fitted to S3.
+
+- **H7 (primary).** C is better than A on S3 (95 % CI of the mean paired delta > 0). The gain is
+  larger for the 9 S3 patients with larger spacing than for the 3 at 0.977 mm (exploratory part).
+- **H8 (exploratory).** D recovers at least half of the gain of C over A.
+- **H9 (exploratory).** Once scale is normalized, intensity augmentation is still equivalent to
+  none (E vs C, margin ±0.005).
+
+## E5: Leave-one-center-out (optional, if time allows)
+
+- Design: 3 folds, each center held out once (train/val from the other two), model A and the best
+  E4 model, 1 seed. Same per-center train/val counts as the main split.
+- Question: is the drop on an unseen center specific to S3?
+- All exploratory.
+
+## Deviations
+
+None yet.

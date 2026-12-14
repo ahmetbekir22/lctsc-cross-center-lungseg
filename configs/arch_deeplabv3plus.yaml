@@ -1,0 +1,15 @@
+# Architecture extension: CNN with multi-scale context (ASPP); same ResNet18 encoder as the U-Net baseline.
+# Everything else (data, split, preprocessing, augmentation, training) is inherited unchanged.
+base: default.yaml
+
+paths:
+  results_dir: results/arch_deeplabv3plus
+  figures_dir: figures/arch_deeplabv3plus
+
+model:
+  arch: DeepLabV3Plus
+  encoder: resnet18
+
+evaluate:
+  runs_dir: runs/arch_deeplabv3plus
+  per_patient_csv: results/arch_deeplabv3plus/per_patient_dice.csv

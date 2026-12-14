@@ -90,6 +90,29 @@ python -m lctsc.summarize                          # -> results/*.csv, figures/*
 | `results/s3_spacing_subgroup.csv` | S3 at 0.977 mm vs larger spacing (descriptive) |
 | `figures/val_curves.png`, `dice_paired.png`, `s3_examples.png` | val curves, paired per-patient Dice, S3 patients with the largest and smallest Δ |
 
+## Extension study (pre-registered follow-up)
+
+After the main study, a follow-up asks where the remaining S3 gap comes from and whether the
+main result holds beyond one architecture. Its hypotheses, designs and analysis rules
+(equivalence margin, primary vs exploratory tests) were fixed in
+[`docs/extension_plan.md`](docs/extension_plan.md) and committed **before** any extension run.
+
+| Part | Content |
+|---|---|
+| E1 | the same A/B comparison with DeepLabV3+ (ResNet18) and U-Net with a transformer encoder (MiT-b0) |
+| E2 | error analysis (errors by HU and z position, HD95, ASSD) |
+| E3 | training-free interventions (seed ensemble, AdaBN on unlabeled S3 CTs, connected components) |
+| E4 | in-plane scale: spacing normalization vs random zoom augmentation |
+| E5 | leave-one-center-out (optional) |
+
+Each experiment has its own config, which inherits `default.yaml` and changes only what the
+experiment is about. Each also has its own `runs/<exp>/`, `results/<exp>/` and `figures/<exp>/` folders:
+
+```bash
+CONFIG=configs/arch_deeplabv3plus.yaml bash scripts/04_run_all.sh
+CONFIG=configs/arch_unet_mitb0.yaml    bash scripts/04_run_all.sh
+```
+
 ## Reproducibility notes
 
 Each run stores the following in `runs/<name>/`:
@@ -110,7 +133,8 @@ Patient data (`lctsc_data/`, `data/`), checkpoints (`runs/`) and image figures (
 ## Layout
 
 ```
-configs/default.yaml   all settings
+configs/default.yaml   all settings (main study); configs/arch_*.yaml: extension configs
+docs/                  extension_plan.md (pre-registration)
 src/lctsc/             dicom_io, masks, preprocess, splits, data, model, train, evaluate, summarize
 scripts/               00_download … 04_run_all.sh
 splits/ results/       committed CSVs

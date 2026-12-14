@@ -1,0 +1,15 @@
+# Architecture extension: transformer encoder (Mix Transformer, as in SegFormer) with a U-Net decoder.
+# Everything else (data, split, preprocessing, augmentation, training) is inherited unchanged.
+base: default.yaml
+
+paths:
+  results_dir: results/arch_unet_mitb0
+  figures_dir: figures/arch_unet_mitb0
+
+model:
+  arch: Unet
+  encoder: mit_b0
+
+evaluate:
+  runs_dir: runs/arch_unet_mitb0
+  per_patient_csv: results/arch_unet_mitb0/per_patient_dice.csv
