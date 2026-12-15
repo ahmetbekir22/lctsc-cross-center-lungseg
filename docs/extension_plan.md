@@ -138,3 +138,17 @@ Question: does the in-plane scale difference (S3 anatomy appears 20–40 % small
 ## Deviations
 
 None yet.
+
+### Implementation details (clarifications, no change to hypotheses or analyses)
+
+- **E2, 2026-12-15** (written before any E2 output was seen):
+  - HU bins use the original 512 × 512 CT read from DICOM, not the 256 training image.
+    A voxel at exactly a bin edge goes to the upper bin.
+  - HD95 and ASSD pool the pred→ref and ref→pred surface distances (the MedPy definition).
+    Surfaces are the mask minus its 6-connected erosion.
+  - z regions are equal thirds of the reference lung's extent along the slice position,
+    from inferior to superior (base / middle / apex). False positives on slices outside that extent
+    are counted separately (`outside`).
+  - H4 is read from `fn_dense_share`: false-negative voxels at ≥ −700 HU divided by all false-negative voxels.
+    The FN rate per bin (missed share of reference voxels in that bin) is also reported.
+  - All values are averaged over seeds per patient first, as for Dice.

@@ -53,6 +53,12 @@ evaluate:                  # run only after all training is finished
   batch_size: 32           # inference slices per forward pass (no effect on results)
   per_patient_csv: results/per_patient_dice.csv
 
+error_analysis:            # extension E2, descriptive only (docs/extension_plan.md); outputs in <results_dir>/error_analysis
+  hu_bin_edges: [-900, -700, -500]   # bins on the original 512 reference CT: <-900, -900..-700, -700..-500, >=-500
+  dense_from_hu: -700                # H4: share of false negatives in tissue >= this HU
+  z_regions: [base, middle, apex]    # equal thirds of the reference lung's z extent, inferior -> superior
+  hd_percentile: 95
+
 summarize:
   same_scale_spacing_mm: 0.9765625   # S1/S2 pixel spacing; S3 subgroup comparison
   example_seed: 0                    # checkpoint seed used for the S3 example figure

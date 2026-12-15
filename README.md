@@ -113,6 +113,15 @@ CONFIG=configs/arch_deeplabv3plus.yaml bash scripts/04_run_all.sh
 CONFIG=configs/arch_unet_mitb0.yaml    bash scripts/04_run_all.sh
 ```
 
+Error analysis (E2) runs on finished runs. It reads the original CT from DICOM, so `lctsc_data/` must be present.
+It writes `results/<exp>/error_analysis/` and `figures/<exp>/error_analysis.png`:
+
+```bash
+python -m lctsc.error_analysis                                        # main study (U-Net)
+python -m lctsc.error_analysis --config configs/arch_unet_mitb0.yaml  # an E1 architecture
+python -m lctsc.error_analysis --device cpu --threads 4               # while a training uses the GPU
+```
+
 ## Reproducibility notes
 
 Each run stores the following in `runs/<name>/`:
