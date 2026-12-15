@@ -1,0 +1,5 @@
+model,eval_set,n,median,q1,q3,iqr,mean,min,max
+A_baseline,external_S3,12,0.9618,0.9533,0.9680,0.0147,0.9601,0.9365,0.9743
+A_baseline,internal_test_S1S2,4,0.9768,0.9689,0.9844,0.0154,0.9764,0.9674,0.9847
+B_intensity,external_S3,12,0.9618,0.9538,0.9677,0.0139,0.9620,0.9500,0.9778
+B_intensity,internal_test_S1S2,4,0.9762,0.9686,0.9837,0.0152,0.9761,0.9678,0.9840
