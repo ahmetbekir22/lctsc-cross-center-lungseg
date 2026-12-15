@@ -135,6 +135,62 @@ Question: does the in-plane scale difference (S3 anatomy appears 20–40 % small
 - Question: is the drop on an unseen center specific to S3?
 - All exploratory.
 
+## Amendment 1 (2026-12-15): written after E1 and E2 results were seen
+
+E1 showed that B ≡ A within the margin for all three architectures, and that per-patient S3 Dice
+correlates strongly across architectures. E2 showed that S3 errors concentrate at the lung base and in
+dense tissue. The experiments below were designed **after** seeing those results, so all of them are
+**exploratory**. Their settings are fixed here, before any of them is run. The shared rules and
+statistics above apply unchanged: same protocol, 40 epochs, A/B × 3 seeds, S3 used for nothing but
+final evaluation.
+
+### E6: 2.5D input (`configs/arch_unet_r18_2p5d.yaml`)
+
+The main-study U-Net (ResNet18, ImageNet) gets each slice plus one neighbour above and one below as
+3 channels; the target stays the centre slice. Neighbours are clamped at the volume ends.
+Everything else is unchanged, so the only difference from the main study is the z context.
+
+- **H10.** 2.5D A has higher S3 Dice than the main-study 2D A (paired by patient, 95 % CI of the mean delta).
+  Expected mainly at the lung base (E2 z regions).
+- H1 (B ≡ A) is also checked for this model.
+
+### E7: Custom U-Net from scratch (`configs/arch_custom_unet.yaml`)
+
+A classic U-Net written in this repo (`CustomUNet`: 4 poolings, 32–512 channels, 7.8 M parameters),
+trained from random initialization. It differs from the main study in **two** ways at once: its own
+architecture, and no ImageNet pretraining. A difference therefore cannot be attributed to either one alone.
+
+- **H11.** Custom U-Net A differs from main-study U-Net A on S3 (two-sided, 95 % CI of the mean paired delta).
+- H1 (B ≡ A) is also checked for this model.
+
+### E8: Synthetic intensity stress test (no training)
+
+Question: did augmentation B make the models robust to intensity shifts at all? If it did, its lack of
+effect on S3 suggests that the S3 gap is not an intensity shift of this kind.
+
+- The transform of the augmentation, `HU' = HU·s + b` before clipping, is applied to every test CT
+  at inference only.
+- Grid, fixed now:
+  - shift b ∈ {−200, −150, −100, −50, 0, 50, 100, 150, 200} HU at s = 1;
+  - scale s ∈ {0.80, 0.85, 0.90, 0.95, 1.05, 1.10, 1.15, 1.20} at b = 0.
+- Runs: all main-study runs (U-Net R18, A and B × 3 seeds), on the internal test set and on S3.
+  The E1 architectures are added if time allows.
+- **H12.** Outside the training range (|b| > 50 or s outside [0.9, 1.1]), A loses more Dice than B on the internal test.
+  Inside the range both stay within 0.005 of their unshifted Dice.
+
+### E9: HU calibration across centers (no training)
+
+Question: is there an intensity (calibration) shift between centers at all? Measured per patient on the
+original CT, using only reference tissues that need no manual labels:
+- median HU of air outside the body, inside the field of view (body = largest connected component
+  above −500 HU, holes filled; voxels below −1500 HU, i.e. padding outside the FOV, excluded);
+- the HU of the subcutaneous fat peak (histogram mode inside the body in [−200, −30] HU);
+- median HU inside the reference lung mask (already measured).
+
+- **H13.** Air and fat reference values agree across S1, S2 and S3 within ±20 HU (per-center medians),
+  while lung HU differs more. That would point to biology or protocol (inspiration depth, 4DCT averaging,
+  dependent atelectasis) rather than scanner calibration.
+
 ## Deviations
 
 None yet.

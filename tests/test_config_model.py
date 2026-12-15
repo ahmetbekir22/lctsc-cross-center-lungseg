@@ -34,9 +34,13 @@ def test_arch_config_changes_only_model_and_outputs(path):
     default, cfg = load_config(), load_config(path)
     assert {k for k in default.keys() | cfg.keys() if default.get(k) != cfg.get(k)} <= ALLOWED_DIFF
     assert cfg["model"] != default["model"]
-    # model differs only in architecture/encoder
-    assert {k: v for k, v in cfg["model"].items() if k not in ("arch", "encoder")} == \
-           {k: v for k, v in default["model"].items() if k not in ("arch", "encoder")}
+    # model differs only in architecture / encoder / input context; classes never change
+    free = ("arch", "encoder", "encoder_weights", "base_channels", "depth", "in_channels", "context_slices")
+    assert {k: v for k, v in cfg["model"].items() if k not in free} == \
+           {k: v for k, v in default["model"].items() if k not in free}
+    # pretrained weights change only where there is no pretrained encoder at all
+    if cfg["model"]["arch"] != "CustomUNet":
+        assert cfg["model"]["encoder_weights"] == default["model"]["encoder_weights"]
     # outputs never collide with the main study
     for key in ("results_dir", "figures_dir"):
         assert cfg["paths"][key] != default["paths"][key]
@@ -48,12 +52,26 @@ def test_arch_config_changes_only_model_and_outputs(path):
 def test_arch_builds_and_keeps_resolution(path):
     cfg = load_config(path)
     cfg["model"]["encoder_weights"] = None  # no download in tests
-    y = build_model(cfg)(torch.randn(2, 1, 256, 256))
+    y = build_model(cfg)(torch.randn(2, cfg["model"]["in_channels"], 256, 256))
     assert y.shape == (2, 1, 256, 256)
 
 
 def test_unsupported_arch_rejected():
     cfg = load_config()
     cfg["model"]["arch"] = "Linknet"
+    with pytest.raises(ValueError):
+        build_model(cfg)
+
+
+def test_inconsistent_context_channels_rejected():
+    cfg = load_config()
+    cfg["model"]["context_slices"] = 1  # would need in_channels = 3
+    with pytest.raises(ValueError):
+        build_model(cfg)
+
+
+def test_custom_unet_refuses_pretrained_encoder():
+    cfg = load_config(REPO_ROOT / "configs" / "arch_custom_unet.yaml")
+    cfg["model"]["encoder_weights"] = "imagenet"
     with pytest.raises(ValueError):
         build_model(cfg)

@@ -40,7 +40,7 @@ from .data import load_patient  # noqa: E402
 from .dicom_io import find_patient_files, load_ct_volume  # noqa: E402
 from .evaluate import check_run_config, find_runs, load_run  # noqa: E402
 from .metrics import dice  # noqa: E402
-from .model import predict_volume  # noqa: E402
+from .model import context_slices, predict_volume  # noqa: E402
 from .splits import load_splits, patients_in  # noqa: E402
 from .summarize import EVAL_SETS, MODELS, _style, add_eval_set, check_complete, describe  # noqa: E402
 from .train import pick_device  # noqa: E402
@@ -243,7 +243,8 @@ def main(argv=None) -> None:
         for name, (model, meta) in models.items():
             with torch.no_grad():
                 pred = predict_volume(model, d["img"], ref.shape[1:], cfg["intensity"]["hu_clip"], device,
-                                      tc["threshold"], batch_size=ec["batch_size"])
+                                      tc["threshold"], batch_size=ec["batch_size"],
+                                      context_slices=context_slices(cfg))
             row, bins, regions = analyse_prediction(pred, ref, hu, d["positions"], spacing, ea)
             key = {"run": name, "model": meta["model"], "seed": meta["seed"], "patient_id": pid,
                    "center": center_of(pid), "split": split}

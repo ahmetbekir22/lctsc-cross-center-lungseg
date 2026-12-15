@@ -104,6 +104,10 @@ main result holds beyond one architecture. Its hypotheses, designs and analysis 
 | E3 | training-free interventions (seed ensemble, AdaBN on unlabeled S3 CTs, connected components) |
 | E4 | in-plane scale: spacing normalization vs random zoom augmentation |
 | E5 | leave-one-center-out (optional) |
+| E6 | 2.5D input: U-Net R18 with neighbouring slices as channels (amendment 1, exploratory) |
+| E7 | custom U-Net written in this repo, trained from scratch (amendment 1, exploratory) |
+| E8 | synthetic intensity stress test of A and B (amendment 1, exploratory) |
+| E9 | HU calibration across centers: air, fat, lung (amendment 1, exploratory) |
 
 Each experiment has its own config, which inherits `default.yaml` and changes only what the
 experiment is about. Each also has its own `runs/<exp>/`, `results/<exp>/` and `figures/<exp>/` folders:
@@ -111,6 +115,8 @@ experiment is about. Each also has its own `runs/<exp>/`, `results/<exp>/` and `
 ```bash
 CONFIG=configs/arch_deeplabv3plus.yaml bash scripts/04_run_all.sh
 CONFIG=configs/arch_unet_mitb0.yaml    bash scripts/04_run_all.sh
+CONFIG=configs/arch_unet_r18_2p5d.yaml bash scripts/04_run_all.sh   # E6
+CONFIG=configs/arch_custom_unet.yaml   bash scripts/04_run_all.sh   # E7
 ```
 
 Error analysis (E2) runs on finished runs. It reads the original CT from DICOM, so `lctsc_data/` must be present.

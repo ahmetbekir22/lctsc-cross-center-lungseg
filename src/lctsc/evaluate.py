@@ -23,7 +23,7 @@ import yaml
 from .config import REPO_ROOT, center_of, load_config
 from .data import load_patient
 from .metrics import dice
-from .model import build_model, predict_volume
+from .model import build_model, context_slices, predict_volume
 from .splits import load_splits, patients_in
 from .train import pick_device
 
@@ -98,7 +98,8 @@ def main(argv=None) -> None:
         ps, ss = d["pixel_spacing"], d["slice_spacing"]
         for name, (model, meta) in models.items():
             pred = predict_volume(model, d["img"], ref.shape[1:], cfg["intensity"]["hu_clip"], device,
-                                  tc["threshold"], batch_size=ec["batch_size"])
+                                  tc["threshold"], batch_size=ec["batch_size"],
+                                  context_slices=context_slices(cfg))
             rows.append({
                 "run": name, "model": meta["model"], "seed": meta["seed"], "best_epoch": meta["best_epoch"],
                 "patient_id": pid, "center": center_of(pid), "split": split,

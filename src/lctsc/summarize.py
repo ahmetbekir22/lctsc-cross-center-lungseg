@@ -175,7 +175,7 @@ def plot_s3_examples(paired: pd.DataFrame, cfg: dict, runs_dir: Path, out: Path)
 
     from .data import load_patient
     from .evaluate import load_run
-    from .model import predict_volume
+    from .model import context_slices, predict_volume
     from .train import MODEL_NAMES, pick_device
 
     sc, colors = cfg["summarize"], cfg["summarize"]["colors"]
@@ -194,7 +194,8 @@ def plot_s3_examples(paired: pd.DataFrame, cfg: dict, runs_dir: Path, out: Path)
         ref = d["mask_full"]
         with torch.no_grad():
             preds = {m: predict_volume(mod, d["img"], ref.shape[1:], (lo, hi), device,
-                                       cfg["train"]["threshold"], cfg["evaluate"]["batch_size"])
+                                       cfg["train"]["threshold"], cfg["evaluate"]["batch_size"],
+                                       context_slices=context_slices(cfg))
                      for m, mod in models.items()}
         disagreement = (preds[MODELS[0]] != preds[MODELS[1]]).reshape(len(ref), -1).sum(1)
         z = int(disagreement.argmax())

@@ -57,3 +57,26 @@ def test_aug_only_when_given(tmp_path):
     assert xa.unique().numel() > 1                         # aug -> varying input
     hu = xa * 1400 - 1000                                  # back to HU; bounds of s,b
     assert hu.min() >= -500 * 1.1 - 50 - 1e-3 and hu.max() <= -500 * 0.9 + 50 + 1e-3
+
+
+def test_context_index_clamps_at_volume_ends():
+    from lctsc.data import context_index
+    idx = context_index(4, 1)
+    assert idx.tolist() == [[0, 0, 1], [0, 1, 2], [1, 2, 3], [2, 3, 3]]
+    assert context_index(3, 0).tolist() == [[0], [1], [2]]
+
+
+def test_slice_dataset_context_never_crosses_patients(tmp_path):
+    import numpy as np
+    from lctsc.data import SliceDataset
+    for pid, z, val in [("P1", 3, 100), ("P2", 2, 200)]:
+        img = (np.arange(z)[:, None, None] + val).astype(np.int16) * np.ones((1, 4, 4), np.int16)
+        np.savez(tmp_path / f"{pid}.npz", img=img, mask=np.zeros((z, 4, 4), np.uint8))
+    clip = (0, 1000)
+    flat = SliceDataset(tmp_path, ["P1", "P2"], clip)
+    ds = SliceDataset(tmp_path, ["P1", "P2"], clip, context_slices=1)
+    assert len(ds) == 5 and flat[0][0].shape == (1, 4, 4) and ds[0][0].shape == (3, 4, 4)
+    hu = lambda x: (x[:, 0, 0] * 1000).round().int().tolist()  # noqa: E731
+    assert hu(ds[2][0]) == [101, 102, 102]   # last slice of P1: upper neighbour clamped, not P2
+    assert hu(ds[3][0]) == [200, 200, 201]   # first slice of P2
+    assert torch.equal(flat[1][0][0], ds[1][0][1])  # centre channel == 2D input

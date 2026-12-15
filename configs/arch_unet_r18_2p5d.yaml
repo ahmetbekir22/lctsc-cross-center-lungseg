@@ -1,0 +1,18 @@
+# Architecture extension (exploratory amendment): 2.5D input. The main-study U-Net (ResNet18, ImageNet)
+# gets each slice plus one neighbour above and below as 3 input channels; the target is the centre slice.
+# Neighbours are clamped at the volume ends; every slice is still predicted. Motivated by E2
+# (errors concentrated at the lung base, where z context may help).
+# Everything else (data, split, preprocessing, augmentation, training) is inherited unchanged.
+base: default.yaml
+
+paths:
+  results_dir: results/arch_unet_r18_2p5d
+  figures_dir: figures/arch_unet_r18_2p5d
+
+model:
+  in_channels: 3
+  context_slices: 1
+
+evaluate:
+  runs_dir: runs/arch_unet_r18_2p5d
+  per_patient_csv: results/arch_unet_r18_2p5d/per_patient_dice.csv

@@ -29,7 +29,7 @@ from torch.utils.data import DataLoader
 
 from .config import REPO_ROOT, center_of, load_config
 from .data import IntensityAug, SliceDataset, load_patient
-from .model import DiceBCELoss, build_model, volume_dice
+from .model import DiceBCELoss, build_model, context_slices, volume_dice
 from .splits import load_splits, patients_in
 
 MODEL_NAMES = {"none": "A_baseline", "intensity": "B_intensity"}
@@ -107,7 +107,8 @@ def main(argv=None) -> None:
 
     hu_clip = cfg["intensity"]["hu_clip"]
     aug = IntensityAug(**cfg["augmentation"]) if args.aug == "intensity" else None
-    train_ds = SliceDataset(paths["processed_dir"], train_ids, hu_clip, aug=aug)
+    ctx = context_slices(cfg)
+    train_ds = SliceDataset(paths["processed_dir"], train_ids, hu_clip, aug=aug, context_slices=ctx)
     val_patients = {p: load_patient(paths["processed_dir"], p) for p in val_ids}
     loader = DataLoader(train_ds, batch_size=tc["batch_size"], shuffle=True, drop_last=True,
                         num_workers=tc["num_workers"], generator=torch.Generator().manual_seed(args.seed))
@@ -143,7 +144,7 @@ def main(argv=None) -> None:
             n += len(x)
         sched.step()
 
-        val = {p: volume_dice(model, d, hu_clip, device, tc["threshold"]) for p, d in val_patients.items()}
+        val = {p: volume_dice(model, d, hu_clip, device, tc["threshold"], ctx) for p, d in val_patients.items()}
         val_mean = float(np.mean(list(val.values())))
         row = {"epoch": epoch, "train_loss": total / n, "val_dice_mean": val_mean,
                "val_dice_min": float(min(val.values())), "lr": opt.param_groups[0]["lr"],

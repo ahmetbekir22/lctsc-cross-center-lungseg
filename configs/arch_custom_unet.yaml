@@ -1,0 +1,20 @@
+# Architecture extension (exploratory amendment): a classic U-Net written from scratch
+# (src/lctsc/model.py: CustomUNet), trained WITHOUT ImageNet pretraining.
+# Differs from the main study in two ways at once (own architecture, no pretraining); see docs/extension_plan.md.
+# Everything else (data, split, preprocessing, augmentation, training) is inherited unchanged.
+base: default.yaml
+
+paths:
+  results_dir: results/arch_custom_unet
+  figures_dir: figures/arch_custom_unet
+
+model:
+  arch: CustomUNet
+  encoder: null
+  encoder_weights: null
+  base_channels: 32        # channels 32-64-128-256-512
+  depth: 4                 # 4 poolings: 256 -> 16
+
+evaluate:
+  runs_dir: runs/arch_custom_unet
+  per_patient_csv: results/arch_custom_unet/per_patient_dice.csv
