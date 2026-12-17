@@ -59,6 +59,18 @@ error_analysis:            # extension E2, descriptive only (docs/extension_plan
   z_regions: [base, middle, apex]    # equal thirds of the reference lung's z extent, inferior -> superior
   hd_percentile: 95
 
+stress_test:               # extension E8 (amendment 1): HU' = HU*s + b at inference only; grid fixed a priori
+  shifts_hu: [-200, -150, -100, -50, 50, 100, 150, 200]   # at s = 1 (b = 0, s = 1 is always added as reference)
+  scales: [0.80, 0.85, 0.90, 0.95, 1.05, 1.10, 1.15, 1.20] # at b = 0
+  margin: 0.005                                          # "stays within" for H12, same as the equivalence margin
+
+hu_calibration:            # extension E9 (amendment 1): reference tissues on the original CT
+  body_threshold_hu: -500  # body = largest 3D component above this, holes filled per slice
+  padding_below_hu: -1500  # voxels below are padding outside the field of view, excluded
+  fat_window_hu: [-200, -30]
+  fat_smooth_hu: 3         # Gaussian sigma (HU) of the histogram before taking the fat peak
+  agree_within_hu: 20      # H13
+
 summarize:
   same_scale_spacing_mm: 0.9765625   # S1/S2 pixel spacing; S3 subgroup comparison
   example_seed: 0                    # checkpoint seed used for the S3 example figure

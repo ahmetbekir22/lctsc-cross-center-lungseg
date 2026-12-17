@@ -193,7 +193,12 @@ original CT, using only reference tissues that need no manual labels:
 
 ## Deviations
 
-None yet.
+- **E9 fat peak estimator, 2026-12-15.** The pre-registered estimator (mode of the smoothed histogram
+  inside [−200, −30] HU) returned the window edge, −30 HU, for 5 of 36 patients: S1-003/004/005 and S3-006/012.
+  These are lean patients, where the histogram is still rising toward soft tissue at the edge.
+  Only the HU values were looked at, no Dice. The estimator was therefore replaced: the histogram is
+  computed over the window ±100 HU, and the highest local maximum strictly inside the window is taken.
+  3 patients have no such peak (S1-003, S1-004, S3-012) and are reported as missing (NaN).
 
 ### Implementation details (clarifications, no change to hypotheses or analyses)
 
@@ -208,3 +213,5 @@ None yet.
   - H4 is read from `fn_dense_share`: false-negative voxels at ≥ −700 HU divided by all false-negative voxels.
     The FN rate per bin (missed share of reference voxels in that bin) is also reported.
   - All values are averaged over seeds per patient first, as for Dice.
+- **E9, 2026-12-15.** Air outside the body also excludes voxels at or above the body threshold
+  (−500 HU), e.g. the couch, besides the padding below −1500 HU.

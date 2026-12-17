@@ -128,6 +128,13 @@ python -m lctsc.error_analysis --config configs/arch_unet_mitb0.yaml  # an E1 ar
 python -m lctsc.error_analysis --device cpu --threads 4               # while a training uses the GPU
 ```
 
+Intensity stress test (E8) and HU calibration across centers (E9), both without training:
+
+```bash
+python -m lctsc.stress_test        # results/stress_test/, figures/stress_test.png
+python -m lctsc.hu_calibration     # results/hu_calibration/, figures/hu_calibration.png (needs lctsc_data/)
+```
+
 ## Reproducibility notes
 
 Each run stores the following in `runs/<name>/`:
