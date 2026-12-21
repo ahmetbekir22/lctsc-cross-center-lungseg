@@ -3,10 +3,11 @@
 Usage:
   python -m lctsc.train --aug none --seed 0
   python -m lctsc.train --aug intensity --seed 0
+  python -m lctsc.train --config configs/scale_zoom.yaml --aug zoom --seed 0   # extension E4, model D
   python -m lctsc.train --aug none --seed 0 --epochs 2                         # smoke test
   python -m lctsc.train --aug none --seed 0 --overfit LCTSC-Train-S1-001 --epochs 15  # sanity
 
-Outputs runs/<A_baseline|B_intensity>_s<seed>/: best.pt, history.csv, config.yaml, meta.json.
+Outputs runs/<A_baseline|B_intensity|D_zoom>_s<seed>/: best.pt, history.csv, config.yaml, meta.json.
 Runs with --epochs or --overfit go to runs_smoke/ by default, so they can never be mistaken
 for experiment runs. A finished run is never overwritten without --overwrite.
 Only train and val patients are ever loaded here; external-center patients are refused.
@@ -28,11 +29,11 @@ import yaml
 from torch.utils.data import DataLoader
 
 from .config import REPO_ROOT, center_of, load_config
-from .data import IntensityAug, SliceDataset, load_patient
+from .data import IntensityAug, SliceDataset, ZoomAug, load_patient
 from .model import DiceBCELoss, build_model, context_slices, volume_dice
 from .splits import load_splits, patients_in
 
-MODEL_NAMES = {"none": "A_baseline", "intensity": "B_intensity"}
+MODEL_NAMES = {"none": "A_baseline", "intensity": "B_intensity", "zoom": "D_zoom"}
 
 
 def seed_everything(seed: int) -> None:
@@ -107,8 +108,11 @@ def main(argv=None) -> None:
 
     hu_clip = cfg["intensity"]["hu_clip"]
     aug = IntensityAug(**cfg["augmentation"]) if args.aug == "intensity" else None
+    if args.aug == "zoom" and "zoom_augmentation" not in cfg:
+        raise SystemExit("--aug zoom needs a zoom_augmentation section (configs/scale_zoom.yaml)")
+    zoom = ZoomAug(**cfg["zoom_augmentation"]) if args.aug == "zoom" else None
     ctx = context_slices(cfg)
-    train_ds = SliceDataset(paths["processed_dir"], train_ids, hu_clip, aug=aug, context_slices=ctx)
+    train_ds = SliceDataset(paths["processed_dir"], train_ids, hu_clip, aug=aug, context_slices=ctx, zoom=zoom)
     val_patients = {p: load_patient(paths["processed_dir"], p) for p in val_ids}
     loader = DataLoader(train_ds, batch_size=tc["batch_size"], shuffle=True, drop_last=True,
                         num_workers=tc["num_workers"], generator=torch.Generator().manual_seed(args.seed))

@@ -1,6 +1,9 @@
 """Stage 1: DICOM -> data/processed/<pid>.npz + results/data_manifest.csv.
 
 Usage: python scripts/01_preprocess.py [--config configs/default.yaml] [--workers 4] [--only PID ...]
+
+With configs/scale_spacing.yaml (extension E4, preprocess.target_spacing_mm set) the in-plane spacing is
+normalized before the resize and the output goes to that config's processed_dir and results_dir.
 """
 from __future__ import annotations
 
@@ -23,7 +26,10 @@ def main() -> None:
 
     cfg = load_config(args.config)
     raw_root, out_dir = cfg["paths"]["raw_root"], cfg["paths"]["processed_dir"]
-    size, rois = cfg["preprocess"]["image_size"], cfg["preprocess"]["lung_rois"]
+    pc = cfg["preprocess"]
+    size, rois = pc["image_size"], pc["lung_rois"]
+    spacing = ({k: pc[k] for k in ("target_spacing_mm", "canvas_size", "pad_hu")}
+               if pc.get("target_spacing_mm") is not None else None)
 
     patients = sorted(p for p in raw_root.iterdir() if p.is_dir() and p.name.startswith("LCTSC-"))
     if args.only:
@@ -33,7 +39,7 @@ def main() -> None:
 
     rows = []
     with ProcessPoolExecutor(args.workers) as ex:
-        futs = {ex.submit(process_patient, p, out_dir, size, rois): p.name for p in patients}
+        futs = {ex.submit(process_patient, p, out_dir, size, rois, spacing): p.name for p in patients}
         for fut in tqdm(as_completed(futs), total=len(futs), desc="preprocess"):
             rows.append(fut.result())
 

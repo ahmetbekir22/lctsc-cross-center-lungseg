@@ -200,6 +200,19 @@ original CT, using only reference tissues that need no manual labels:
   computed over the window ±100 HU, and the highest local maximum strictly inside the window is taken.
   3 patients have no such peak (S1-003, S1-004, S3-012) and are reported as missing (NaN).
 
+- **E4, C and E are not retrained, 2026-12-17** (written before any E4 output was seen). Every train
+  and val patient (S1/S2) already has 0.9765625 mm pixel spacing, so the spacing normalization of C
+  and E is the identity for them: their preprocessed training data were checked to be byte-identical
+  to A's (image, mask, reference mask, positions). Retraining C and E would therefore only repeat
+  A and B with the same data, seeds and settings, and add GPU nondeterminism. C and E are instead the
+  main-study A and B checkpoints evaluated on spacing-normalized inputs. `evaluate.py` accepts a
+  plain-resize run under the spacing config only after it has checked the identity for that run's
+  train/val patients. Of the S3 patients, the normalization changes 9 (1.17–1.37 mm); the 3 at
+  0.977 mm are unchanged, so for them C ≡ A and E ≡ B.
+  Consequences: C − A on the internal test set and on these 3 S3 patients is exactly 0, and the
+  H7 subgroup comparison (9 vs 3) is a comparison against zero for the 3.
+  Only D is trained (3 seeds).
+
 ### Implementation details (clarifications, no change to hypotheses or analyses)
 
 - **E2, 2026-12-15** (written before any E2 output was seen):
@@ -215,3 +228,20 @@ original CT, using only reference tissues that need no manual labels:
   - All values are averaged over seeds per patient first, as for Dice.
 - **E9, 2026-12-15.** Air outside the body also excludes voxels at or above the body threshold
   (−500 HU), e.g. the couch, besides the padding below −1500 HU.
+- **E4, 2026-12-17** (written before any E4 output was seen):
+  - Spacing normalization (`configs/scale_spacing.yaml`): the HU image is resampled linearly
+    (INTER_AREA when shrinking), the mask linearly and then thresholded at 0.5. Unlike OpenCV's nearest
+    neighbour, this keeps the mask centre-aligned. The canvas is a centre crop/pad to 512 × 512 (pad
+    value −1000 HU), followed by the same 512 → 256 resize as the main study.
+    The crop removes no reference lung voxel in any of the 36 patients
+    (`results/scale_spacing/data_manifest.csv`, `lung_outside_window_fraction`).
+  - Mapping back: logits on the model grid are sampled bilinearly at the original pixel centres.
+    Original pixels outside the model grid would be predicted as background; there are none
+    inside the lung. With a perfect model (reference mask round trip), Dice is 0.983–0.988 for the
+    9 resampled S3 patients, against 0.980–0.988 with the plain resize.
+  - Zoom (model D, `configs/scale_zoom.yaml`): isotropic, about the image centre, applied after HU
+    normalization. The area brought in from outside the image is air (0) and background.
+    It acts on all slices of the training set, like the intensity augmentation.
+  - Analysis (`python -m lctsc.scale_compare`): paired deltas of seed-mean Dice; bootstrap CIs as
+    in the rest of the extension. H8 is the ratio mean(D − A) / mean(C − A) on S3, with a bootstrap
+    95 % CI. It is only interpretable if C − A is clearly positive.

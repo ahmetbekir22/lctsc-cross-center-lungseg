@@ -96,11 +96,43 @@ class DiceBCELoss(torch.nn.Module):
 
 
 @torch.no_grad()
+def grid_geometry(patient: dict) -> dict:
+    """Keyword arguments for predict_volume: the model-grid window of a spacing-normalized patient
+    (extension E4), or nothing for the plain resize."""
+    if "window_mm" not in patient:
+        return {}
+    return {"window_mm": patient["window_mm"], "pixel_spacing": patient["pixel_spacing"]}
+
+
+def to_original_grid(logits: torch.Tensor, out_hw: tuple[int, int], window_mm, pixel_spacing) -> tuple[torch.Tensor, torch.Tensor]:
+    """Bilinearly resample model-grid logits (B, 1, h, w) at the original pixel centres.
+
+    window_mm = (top, bottom, left, right) of the model grid in mm from the original top-left corner.
+    Returns the logits on the original grid and a (H, W) mask of pixels inside the model grid; pixels
+    outside it were cropped away and are predicted as background. For a window equal to the full
+    original field of view this is the same sampling as F.interpolate(align_corners=False)."""
+    h, w = out_hw
+    top, bottom, left, right = (float(v) for v in window_mm)
+    y = (torch.arange(h, dtype=torch.float64) + 0.5) * float(pixel_spacing[0])
+    x = (torch.arange(w, dtype=torch.float64) + 0.5) * float(pixel_spacing[1])
+    gy, gx = 2 * (y - top) / (bottom - top) - 1, 2 * (x - left) / (right - left) - 1
+    inside = (gy.abs() <= 1)[:, None] & (gx.abs() <= 1)[None, :]
+    # Clamp to the edge pixel centres: same values as padding_mode="border", which MPS does not support.
+    gy = gy.clamp(-1 + 1 / logits.shape[-2], 1 - 1 / logits.shape[-2])
+    gx = gx.clamp(-1 + 1 / logits.shape[-1], 1 - 1 / logits.shape[-1])
+    grid = torch.stack(torch.meshgrid(gx, gy, indexing="xy"), dim=-1).float().to(logits.device)
+    out = F.grid_sample(logits, grid.expand(len(logits), -1, -1, -1), mode="bilinear",
+                        padding_mode="zeros", align_corners=False)
+    return out, inside.to(logits.device)
+
+
 def predict_volume(model, img_hu: np.ndarray, out_hw: tuple[int, int], hu_clip, device,
-                   threshold: float, batch_size: int = 32, context_slices: int = 0) -> np.ndarray:
+                   threshold: float, batch_size: int = 32, context_slices: int = 0,
+                   window_mm=None, pixel_spacing=None) -> np.ndarray:
     """Predict every slice of a volume. Logits are upsampled to the original in-plane size
     (bilinear) before thresholding. With context_slices k > 0 each slice gets its 2k neighbours
-    as extra channels (2.5D). Returns uint8 (Z, H, W)."""
+    as extra channels (2.5D). With window_mm (spacing-normalized input, extension E4; see
+    grid_geometry) logits are mapped back to the original pixel grid instead. Returns uint8 (Z, H, W)."""
     model.eval()
     vol = torch.from_numpy(img_hu)
     ctx = torch.from_numpy(context_index(len(img_hu), context_slices))
@@ -108,13 +140,17 @@ def predict_volume(model, img_hu: np.ndarray, out_hw: tuple[int, int], hu_clip, 
     for i in range(0, len(img_hu), batch_size):
         x = normalize(vol[ctx[i:i + batch_size]].float(), hu_clip).to(device)  # (B, 2k+1, H, W)
         logits = model(x)
-        logits = F.interpolate(logits, size=out_hw, mode="bilinear", align_corners=False)
-        out.append((torch.sigmoid(logits) > threshold).squeeze(1).to(torch.uint8).cpu().numpy())
+        if window_mm is None:
+            pred = torch.sigmoid(F.interpolate(logits, size=out_hw, mode="bilinear", align_corners=False)) > threshold
+        else:
+            logits, inside = to_original_grid(logits, out_hw, window_mm, pixel_spacing)
+            pred = (torch.sigmoid(logits) > threshold) & inside
+        out.append(pred.squeeze(1).to(torch.uint8).cpu().numpy())
     return np.concatenate(out)
 
 
 def volume_dice(model, patient: dict, hu_clip, device, threshold: float, context_slices: int = 0) -> float:
     ref = patient["mask_full"]
     pred = predict_volume(model, patient["img"], ref.shape[1:], hu_clip, device, threshold,
-                          context_slices=context_slices)
+                          context_slices=context_slices, **grid_geometry(patient))
     return dice(pred, ref)

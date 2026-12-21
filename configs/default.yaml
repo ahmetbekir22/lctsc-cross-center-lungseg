@@ -76,3 +76,23 @@ summarize:
   example_seed: 0                    # checkpoint seed used for the S3 example figure
   val_curve_ymin: 0.95               # display only; lower points are marked as off-scale
   colors: {A_baseline: "#257de0", B_intensity: "#f47230", reference: "#00b894"}
+
+scale_experiment:          # extension E4 analysis (H7-H9, docs/extension_plan.md); python -m lctsc.scale_compare
+  results_dir: results/scale
+  figures_dir: figures/scale
+  models:                  # label: [per-patient csv, model name in that csv]
+    A: [results/per_patient_dice.csv, A_baseline]
+    B: [results/per_patient_dice.csv, B_intensity]
+    C: [results/scale_spacing/per_patient_dice.csv, A_baseline]   # A checkpoints, spacing-normalized input
+    D: [results/scale_zoom/per_patient_dice.csv, D_zoom]
+    E: [results/scale_spacing/per_patient_dice.csv, B_intensity]  # B checkpoints, spacing-normalized input
+  comparisons:             # [new, reference, hypothesis]
+    - [C, A, H7]
+    - [D, A, H8]
+    - [E, C, H9]
+    - [D, C, exploratory]
+  bootstrap_n: 10000
+  bootstrap_seed: 0
+  margin: 0.005            # equivalence margin (TOST via 90 % CI), as in the rest of the extension
+  h8_fraction: 0.5         # H8: D recovers at least this fraction of C's mean S3 gain over A
+  colors: {C: "#257de0", D: "#f47230", E: "#00b894"}

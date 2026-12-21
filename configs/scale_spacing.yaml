@@ -1,0 +1,25 @@
+# Extension E4, models C and E (docs/extension_plan.md): in-plane spacing normalization.
+# Each CT is resampled to 0.9765625 mm/pixel (the S1/S2 spacing), centre cropped/padded to 512 x 512,
+# then resized to 256 exactly as in the main study. Predictions are mapped back to the original pixel
+# grid before thresholding; evaluation is unchanged (every slice, original 512 x 512 reference mask).
+#
+# Every train/val patient (S1/S2) already has 0.9765625 mm spacing, so for them this preprocessing is
+# the identity: C's training data are byte-identical to A's, and E's to B's. C and E are therefore the
+# main-study A and B checkpoints (runs/) evaluated on spacing-normalized inputs (see the deviation in
+# docs/extension_plan.md); evaluate.py verifies the identity before accepting those runs.
+# Do NOT train with this config: runs_dir points at the main-study runs.
+base: default.yaml
+
+paths:
+  processed_dir: data/processed_spacing
+  results_dir: results/scale_spacing
+  figures_dir: figures/scale_spacing
+
+preprocess:
+  target_spacing_mm: 0.9765625
+  canvas_size: 512          # centre crop/pad after resampling, before the 512 -> 256 resize
+  pad_hu: -1000             # air; only used if a CT's field of view is smaller than the canvas
+
+evaluate:
+  runs_dir: runs
+  per_patient_csv: results/scale_spacing/per_patient_dice.csv

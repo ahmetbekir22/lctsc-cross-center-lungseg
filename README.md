@@ -135,6 +135,16 @@ python -m lctsc.stress_test        # results/stress_test/, figures/stress_test.p
 python -m lctsc.hu_calibration     # results/hu_calibration/, figures/hu_calibration.png (needs lctsc_data/)
 ```
 
+In-plane scale (E4): spacing normalization (C, and E = C + intensity aug) against random zoom
+augmentation (D). Because every S1/S2 patient already has the target spacing, C and E are the
+main-study A and B checkpoints evaluated on spacing-normalized inputs (see the plan's Deviations);
+only D is trained:
+
+```bash
+bash scripts/05_run_scale.sh       # preprocess -> train D x 3 seeds -> evaluate C/D/E -> H7-H9
+                                   # results/scale/, figures/scale/scale_deltas.png
+```
+
 ## Reproducibility notes
 
 Each run stores the following in `runs/<name>/`:

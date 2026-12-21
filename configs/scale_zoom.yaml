@@ -1,0 +1,16 @@
+# Extension E4, model D (docs/extension_plan.md): random in-plane zoom augmentation on the plain resize.
+# Train with --aug zoom; everything else (data, split, preprocessing, model, training) is inherited
+# unchanged from default.yaml, so D differs from the main-study A only in this augmentation.
+base: default.yaml
+
+paths:
+  results_dir: results/scale_zoom
+  figures_dir: figures/scale_zoom
+
+zoom_augmentation:          # training only; image bilinear, mask nearest, about the image centre
+  prob: 0.8
+  scale: [0.7, 1.3]         # fixed a priori in the plan (symmetric +-30 %)
+
+evaluate:
+  runs_dir: runs/scale_zoom
+  per_patient_csv: results/scale_zoom/per_patient_dice.csv

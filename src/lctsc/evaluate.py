@@ -23,11 +23,12 @@ import yaml
 from .config import REPO_ROOT, center_of, load_config
 from .data import load_patient
 from .metrics import dice
-from .model import build_model, context_slices, predict_volume
+from .model import build_model, context_slices, grid_geometry, predict_volume
 from .splits import load_splits, patients_in
 from .train import pick_device
 
-EXPERIMENT_KEYS = ("preprocess", "split", "intensity", "augmentation", "model", "train")
+EXPERIMENT_KEYS = ("preprocess", "split", "intensity", "augmentation", "zoom_augmentation", "model", "train")
+SPACING_KEYS = ("target_spacing_mm", "canvas_size", "pad_hu")  # extension E4 (configs/scale_spacing.yaml)
 
 
 def find_runs(runs_dir: Path) -> list[Path]:
@@ -44,8 +45,31 @@ def check_run_config(run_dir: Path, cfg: dict) -> None:
     with open(run_dir / "config.yaml") as f:
         run_cfg = yaml.safe_load(f)
     diff = [k for k in EXPERIMENT_KEYS if run_cfg.get(k) != cfg.get(k)]
+    if diff == ["preprocess"] and spacing_is_identity_for_training(run_cfg, cfg, run_dir):
+        print(f"{run_dir.name}: plain-resize run evaluated with spacing normalization; it is the identity "
+              f"for all its train/val patients, so the training data are the same")
+        return
     if diff:
         raise SystemExit(f"{run_dir.name}: config sections {diff} differ from the current config")
+
+
+def spacing_is_identity_for_training(run_cfg: dict, cfg: dict, run_dir: Path) -> bool:
+    """Extension E4: a run trained on the plain resize may be evaluated with spacing normalization only
+    when the normalization changes nothing for every one of its train/val patients (pixel spacing equal
+    to the target): then its training data are byte-identical to what the spacing config produces."""
+    pc, rc = cfg["preprocess"], run_cfg.get("preprocess") or {}
+    target = pc.get("target_spacing_mm")
+    if target is None or rc.get("target_spacing_mm") is not None:
+        return False
+    if {k: v for k, v in pc.items() if k not in SPACING_KEYS} != rc:
+        return False
+    with open(run_dir / "meta.json") as f:
+        meta = json.load(f)
+    for pid in meta["train_patients"] + meta["val_patients"]:
+        with np.load(Path(cfg["paths"]["processed_dir"]) / f"{pid}.npz") as d:
+            if not np.allclose(d["pixel_spacing"], target, rtol=0, atol=1e-6):
+                return False
+    return True
 
 
 def load_run(run_dir: Path, cfg: dict, device: torch.device) -> tuple[torch.nn.Module, dict]:
@@ -99,7 +123,7 @@ def main(argv=None) -> None:
         for name, (model, meta) in models.items():
             pred = predict_volume(model, d["img"], ref.shape[1:], cfg["intensity"]["hu_clip"], device,
                                   tc["threshold"], batch_size=ec["batch_size"],
-                                  context_slices=context_slices(cfg))
+                                  context_slices=context_slices(cfg), **grid_geometry(d))
             rows.append({
                 "run": name, "model": meta["model"], "seed": meta["seed"], "best_epoch": meta["best_epoch"],
                 "patient_id": pid, "center": center_of(pid), "split": split,
