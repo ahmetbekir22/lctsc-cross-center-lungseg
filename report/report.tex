@@ -182,17 +182,4 @@ Custom U-Net, from scratch       & 0.9685 & 0.9686 & $+0.0030$ [$+0.0003$, $+0.0
     explanation. The code for this is already in the repository.
 \end{itemize}
 
-\textbf{Reproducibility.}
-\begin{itemize}
-  \item Environment: Python 3.11.7, PyTorch 2.7.0, segmentation-models-pytorch 0.6.0; pinned in
-    \texttt{requirements.txt} (full lock in \texttt{requirements.lock.txt}).
-  \item Settings: all in \texttt{configs/default.yaml}.
-  \item Run steps: \texttt{scripts/00\_download.py} (pinned data revision) $\to$ \texttt{01\_preprocess.py}
-    $\to$ \texttt{02\_qc\_alignment.py} $\to$ \texttt{03\_make\_splits.py} $\to$
-    \texttt{bash scripts/04\_run\_all.sh}, which trains, evaluates and writes the result tables.
-  \item Run records: every run stores its config and git commit; all 30 runs were made from
-    committed code.
-  \item Results: per-patient results are in \texttt{results/}.
-\end{itemize}
-
 \end{document}

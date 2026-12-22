@@ -145,6 +145,13 @@ bash scripts/05_run_scale.sh       # preprocess -> train D x 3 seeds -> evaluate
                                    # results/scale/, figures/scale/scale_deltas.png
 ```
 
+Report tables (every number in `report/report.tex`) and the report PDF:
+
+```bash
+python scripts/06_report_tables.py   # results/report/
+cd report && pdflatex report.tex && pdflatex report.tex   # needs figures/ from the pipeline
+```
+
 ## Reproducibility notes
 
 Each run stores the following in `runs/<name>/`:
